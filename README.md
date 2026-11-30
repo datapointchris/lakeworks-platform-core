@@ -33,8 +33,10 @@ terraform init -backend=false   # the AWS provider and the naming module, with n
 terraform test                  # the contracts a pipeline repo depends on, against a mocked provider
 ```
 
-CI runs the same two commands on every pull request. The tests pin the database names, the
-parameter paths, the domain and layer tags, the plan role's name, and the refusal of `raw`.
+CI runs the same two commands on every pull request. The tests pin the database count, the
+parameter paths, the domain and layer tags, and the plan role's `lakeworks-*-plan-role` shape. They
+also pin the refusals of `raw`, of an unknown `env`, and of an account id that is not 12 digits. The
+exact database and role names are the naming module's format, so no test here asserts them.
 
 ## Starting from scratch
 
