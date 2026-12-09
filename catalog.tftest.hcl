@@ -110,8 +110,8 @@ run "raw_is_refused_rather_than_described" {
   expect_failures = [var.layers]
 }
 
-# env becomes part of every resource name and every SSM path a pipeline reads, so an environment
-# outside the two this repo plans for is refused before anything is named from it.
+# env becomes part of every resource name and every SSM path a pipeline reads, so a value other
+# than dev or prod is refused before anything is named from it.
 run "an_unknown_env_is_refused" {
   command = plan
 

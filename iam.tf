@@ -25,9 +25,9 @@ resource "aws_iam_role" "plan" {
   assume_role_policy = data.aws_iam_policy_document.plan_trust.json
 }
 
-# A plan reads every resource in state and writes none of them, and this managed policy covers that
-# with room to spare: it spans 315 service prefixes, where this state holds four — S3, Glue, IAM and
-# SSM — plus sts:GetCallerIdentity for the check in providers.tf.
+# A plan reads every resource in state and writes none of them. AWS maintains this managed policy's
+# service list, and it reaches far past the four services this state holds — S3, Glue, IAM and
+# SSM — and sts:GetCallerIdentity for the check in providers.tf.
 #
 # The breadth is a deliberate trade rather than an oversight. An inline policy naming those services
 # would be narrower, and a permission missing from it surfaces as an AccessDenied inside a plan,

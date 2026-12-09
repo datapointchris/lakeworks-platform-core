@@ -19,10 +19,9 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 
-# Compares the account the assume-role resolved to against the one named in tfvars. The role ARN
-# above is built from dev_account_id, so a run lands in that account or fails at the assume-role.
-# A failed check is a warning under the plan and does not stop an apply, so the plan's warnings are
-# read before applying. Under `terraform test` a failed check fails the run.
+# The role ARN above is built from dev_account_id, so a run lands in that account or fails at the
+# assume-role. A failed check is a warning under the plan and does not stop an apply, so read the
+# plan's warnings before applying. Under `terraform test` a failed check fails the run.
 check "running_in_the_dev_account" {
   assert {
     condition     = data.aws_caller_identity.current.account_id == var.dev_account_id
@@ -30,8 +29,8 @@ check "running_in_the_dev_account" {
   }
 }
 
-# Every name in this repo comes from this one block, so the module's tag is written once. Terraform
-# takes `source` only as a literal, so a second block would mean a second copy of the tag.
+# The naming module's tag is written once, here. Terraform takes `source` only as a literal, so a
+# second `module` block would carry a second copy of the tag for a pin bump to miss.
 #
 # `platform` is the platform-level instance: the provider's tags, the buckets and the plan role. It
 # has no layer. Each catalog database gets a layer-scoped instance under its catalog.tf key, because

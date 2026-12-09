@@ -1,4 +1,4 @@
-# No release here writes CHANGELOG.md. The entry keeps a generated one out of
-# markdownlint, whose --fix the next release would undo, and the two edits
-# return as a conflict.
+# No release here writes CHANGELOG.md. A generated one would be reformatted by
+# markdownlint's --fix and rewritten by the next release, each undoing the
+# other, so it is kept out of the lint.
 CHANGELOG.md

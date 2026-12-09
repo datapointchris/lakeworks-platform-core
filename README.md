@@ -17,10 +17,9 @@ it. Each writes into the lake this repo creates.
   pipeline repos   one per pipeline, or per domain where the infrastructure is shared
 ```
 
-**Every run starts from credentials in the management account and assumes a role in `dev`.** That
-seam is the point of the account structure. State and identity live in management. Every workload
-lives in a member account, where service control policies apply. They never apply to the management
-account.
+**Every run starts from credentials in the management account and assumes a role in `dev`.** State
+and identity live in management. Every workload lives in a member account, because service control
+policies never apply to the management account.
 
 ## Install
 
@@ -116,7 +115,7 @@ terraform output glue_databases   # every lakeworks_<env>_<domain>_<layer>, keye
 
 **`raw` has no catalog database.** It holds whatever the source gave, in whatever shape it arrived.
 A schema over it would be a claim nothing enforces, so the catalog starts at `bronze`.
-`variables.tf` refuses `raw` in the layer list rather than leaving its absence to a comment.
+When the layer list holds `raw`, the validation in `variables.tf` fails before anything is planned.
 
 **`platform` has no catalog databases either.** It is infrastructure rather than a domain team, and
 a medallion stack describes a domain team's pipeline. It stays a valid `lakeworks:domain` tag value,
@@ -139,9 +138,10 @@ lakeworks-dev-lake-<account>    AWS resource names take hyphens
 lakeworks_dev_animal_bronze     anything SQL touches takes underscores
 ```
 
-Every name comes from `terraform-aws-lakeworks-naming`, pinned by tag. Nothing here builds a name by
-joining strings, even where the join would produce the right string. The module validates every
-component, and it is where the account id enters a name.
+Every bucket, database, warehouse prefix and plan-role name comes from `terraform-aws-lakeworks-naming`,
+pinned by tag. The module validates every component, and it is where the account id enters a name.
+The SSM parameter paths are spelled in `ssm.tf`, because the module has no output for them, and
+`catalog.tftest.hcl` pins their shape.
 
 The two separators are deliberate. A hyphenated identifier forces quoting in Athena and Spark on
 every query, rather than once at the point it is named.
@@ -227,6 +227,6 @@ touching real state.
 This repo is planned in GitHub Actions. If account creation lived here too, the CI role would need
 `organizations:CreateAccount`, and a compromised workflow could create AWS accounts on the bill.
 
-Terraform draws the same line. It needs a provider's configuration before it plans, so a provider
-cannot assume into an account the same apply creates. `dev` has to exist before this repo's
-provider can assume into it.
+Terraform forces the split as well. Terraform configures a provider before it plans. The provider
+therefore cannot assume into an account that the same apply creates. So `dev` has to exist before
+this repo's provider can assume into it.
