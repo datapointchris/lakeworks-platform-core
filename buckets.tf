@@ -21,8 +21,41 @@ resource "aws_s3_bucket_versioning" "lake" {
   }
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "lake" {
-  bucket = aws_s3_bucket.lake.id
+locals {
+  # Every bucket above, with what differs between them. The encryption, public-access block and
+  # lifecycle below are written once and applied to each entry, so a bucket declared here gets the
+  # whole baseline. The bucket resources stay apart because prevent_destroy takes only a literal.
+  #
+  # `expiring_prefixes` is the one place each prefix and its expiry are spelled. The lifecycle
+  # filters read it, and ssm.tf publishes each prefix for the jobs that write under it.
+  buckets = {
+    lake = {
+      id = aws_s3_bucket.lake.id
+
+      # `tmp/` is scratch a job writes mid-run and never reads again. Without an expiry it
+      # accumulates silently, because nothing downstream ever lists it.
+      expiring_prefixes = {
+        tmp = { prefix = "tmp/", days = 7 }
+      }
+    }
+
+    ops = {
+      id = aws_s3_bucket.ops.id
+
+      # Athena writes a result set for every query, including the ones nobody keeps. This is the
+      # single most common source of unnoticed S3 growth on a data platform.
+      expiring_prefixes = {
+        athena_results  = { prefix = "athena-results/", days = 30 }
+        terraform_plans = { prefix = "terraform-plans/", days = 30 }
+      }
+    }
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
+  for_each = local.buckets
+
+  bucket = each.value.id
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
@@ -31,47 +64,35 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "lake" {
   }
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "ops" {
-  bucket = aws_s3_bucket.ops.id
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
-    }
-    bucket_key_enabled = true
-  }
-}
+resource "aws_s3_bucket_public_access_block" "this" {
+  for_each = local.buckets
 
-resource "aws_s3_bucket_public_access_block" "lake" {
-  bucket                  = aws_s3_bucket.lake.id
+  bucket                  = each.value.id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
 
-resource "aws_s3_bucket_public_access_block" "ops" {
-  bucket                  = aws_s3_bucket.ops.id
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
-}
+resource "aws_s3_bucket_lifecycle_configuration" "this" {
+  for_each = local.buckets
 
-# `tmp/` is scratch a job writes mid-run and never reads again. Without an expiry it accumulates
-# silently, because nothing downstream ever lists it.
-resource "aws_s3_bucket_lifecycle_configuration" "lake" {
-  bucket = aws_s3_bucket.lake.id
+  bucket = each.value.id
 
-  rule {
-    id     = "expire-tmp"
-    status = "Enabled"
+  dynamic "rule" {
+    for_each = each.value.expiring_prefixes
 
-    filter {
-      prefix = "tmp/"
-    }
+    content {
+      id     = "expire-${replace(rule.key, "_", "-")}"
+      status = "Enabled"
 
-    expiration {
-      days = 7
+      filter {
+        prefix = rule.value.prefix
+      }
+
+      expiration {
+        days = rule.value.days
+      }
     }
   }
 
@@ -87,45 +108,34 @@ resource "aws_s3_bucket_lifecycle_configuration" "lake" {
   }
 }
 
-# Athena writes a result set for every query, including the ones nobody keeps. This is the single
-# most common source of unnoticed S3 growth on a data platform.
-resource "aws_s3_bucket_lifecycle_configuration" "ops" {
-  bucket = aws_s3_bucket.ops.id
+# Each bucket's baseline is addressed by its key in local.buckets, so these carry the existing
+# objects onto that address rather than destroying and recreating them.
+moved {
+  from = aws_s3_bucket_server_side_encryption_configuration.lake
+  to   = aws_s3_bucket_server_side_encryption_configuration.this["lake"]
+}
 
-  rule {
-    id     = "expire-athena-results"
-    status = "Enabled"
+moved {
+  from = aws_s3_bucket_server_side_encryption_configuration.ops
+  to   = aws_s3_bucket_server_side_encryption_configuration.this["ops"]
+}
 
-    filter {
-      prefix = "athena-results/"
-    }
+moved {
+  from = aws_s3_bucket_public_access_block.lake
+  to   = aws_s3_bucket_public_access_block.this["lake"]
+}
 
-    expiration {
-      days = 30
-    }
-  }
+moved {
+  from = aws_s3_bucket_public_access_block.ops
+  to   = aws_s3_bucket_public_access_block.this["ops"]
+}
 
-  rule {
-    id     = "expire-terraform-plans"
-    status = "Enabled"
+moved {
+  from = aws_s3_bucket_lifecycle_configuration.lake
+  to   = aws_s3_bucket_lifecycle_configuration.this["lake"]
+}
 
-    filter {
-      prefix = "terraform-plans/"
-    }
-
-    expiration {
-      days = 30
-    }
-  }
-
-  rule {
-    id     = "abort-incomplete-uploads"
-    status = "Enabled"
-
-    filter {}
-
-    abort_incomplete_multipart_upload {
-      days_after_initiation = 7
-    }
-  }
+moved {
+  from = aws_s3_bucket_lifecycle_configuration.ops
+  to   = aws_s3_bucket_lifecycle_configuration.this["ops"]
 }
