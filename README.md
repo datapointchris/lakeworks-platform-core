@@ -156,7 +156,12 @@ catalog database, because a database name and a warehouse prefix need a layer.
 /lakeworks/{env}/platform/lake_bucket
 /lakeworks/{env}/platform/ops_bucket
 /lakeworks/{env}/platform/glue_database/{domain}/{layer}
+/lakeworks/{env}/platform/prefix/{bucket}/{purpose}
 ```
+
+**Each prefix a lifecycle rule expires is published.** The parameter and the rule both read
+`local.buckets` in `buckets.tf`, so a job that writes under the published prefix writes where the
+expiry applies.
 
 **A pipeline repo reads a parameter, never `terraform_remote_state`.** Remote state would give every
 consumer read access to this whole state file rather than to the one value it asked for. It would

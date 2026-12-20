@@ -31,3 +31,20 @@ resource "aws_ssm_parameter" "glue_database" {
   # domain returns both the database and the parameter that points at it.
   tags = module.naming[each.key].tags
 }
+
+# Each prefix a lifecycle rule in buckets.tf expires, read from the same declaration. A job that
+# writes scratch, query results or plan JSON reads its prefix here, so what it writes is what
+# expires. Nested by bucket like the database paths, so a reader of one bucket's prefixes needs no
+# grant on the other's.
+resource "aws_ssm_parameter" "bucket_prefix" {
+  for_each = merge([
+    for bucket, spec in local.buckets : {
+      for purpose, expiring in spec.expiring_prefixes :
+      "${bucket}_${purpose}" => { bucket = bucket, purpose = purpose, prefix = expiring.prefix }
+    }
+  ]...)
+
+  name  = "/lakeworks/${var.env}/platform/prefix/${each.value.bucket}/${each.value.purpose}"
+  type  = "String"
+  value = each.value.prefix
+}
