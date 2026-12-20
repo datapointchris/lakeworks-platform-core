@@ -22,9 +22,8 @@ resource "aws_s3_bucket_versioning" "lake" {
 }
 
 locals {
-  # Every bucket above, with what differs between them. The encryption, public-access block and
-  # lifecycle below are written once and applied to each entry, so a bucket declared here gets the
-  # whole baseline. The bucket resources stay apart because prevent_destroy takes only a literal.
+  # Every bucket above, with what differs between them. The lifecycle below is written once and
+  # applied to each entry. The bucket resources stay apart because prevent_destroy takes only a literal.
   #
   # `expiring_prefixes` is the one place each prefix and its expiry are spelled. The lifecycle
   # filters read it, and ssm.tf publishes each prefix for the jobs that write under it.
@@ -52,10 +51,11 @@ locals {
   }
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
-  for_each = local.buckets
-
-  bucket = each.value.id
+# The encryption and public-access block name each bucket by a literal reference, one resource per
+# bucket. Trivy links one of these to its bucket only through that reference. Under for_each it
+# links neither, so the CI scan reports each bucket's public-access block as missing.
+resource "aws_s3_bucket_server_side_encryption_configuration" "lake" {
+  bucket = aws_s3_bucket.lake.id
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
@@ -64,10 +64,26 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   }
 }
 
-resource "aws_s3_bucket_public_access_block" "this" {
-  for_each = local.buckets
+resource "aws_s3_bucket_server_side_encryption_configuration" "ops" {
+  bucket = aws_s3_bucket.ops.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+    bucket_key_enabled = true
+  }
+}
 
-  bucket                  = each.value.id
+resource "aws_s3_bucket_public_access_block" "lake" {
+  bucket                  = aws_s3_bucket.lake.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_public_access_block" "ops" {
+  bucket                  = aws_s3_bucket.ops.id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -108,28 +124,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
   }
 }
 
-# Each bucket's baseline is addressed by its key in local.buckets, so these carry the existing
+# Each bucket's lifecycle is addressed by its key in local.buckets, so these carry the existing
 # objects onto that address rather than destroying and recreating them.
-moved {
-  from = aws_s3_bucket_server_side_encryption_configuration.lake
-  to   = aws_s3_bucket_server_side_encryption_configuration.this["lake"]
-}
-
-moved {
-  from = aws_s3_bucket_server_side_encryption_configuration.ops
-  to   = aws_s3_bucket_server_side_encryption_configuration.this["ops"]
-}
-
-moved {
-  from = aws_s3_bucket_public_access_block.lake
-  to   = aws_s3_bucket_public_access_block.this["lake"]
-}
-
-moved {
-  from = aws_s3_bucket_public_access_block.ops
-  to   = aws_s3_bucket_public_access_block.this["ops"]
-}
-
 moved {
   from = aws_s3_bucket_lifecycle_configuration.lake
   to   = aws_s3_bucket_lifecycle_configuration.this["lake"]
