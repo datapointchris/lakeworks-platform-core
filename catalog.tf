@@ -6,21 +6,27 @@
 # arrived, and a schema over it would be a claim nothing enforces.
 
 locals {
-  # `platform` is infrastructure rather than a domain team, and a medallion stack describes a
-  # domain team's pipeline. It stays in var.domains because it is a valid tag value for cost
-  # attribution, and is filtered here so it does not acquire four databases nothing writes to.
+  # `platform` is not a domain team with a medallion stack of its own, so it is filtered out of the
+  # domain-by-layer product. It stays in var.domains because it is a valid tag value for cost
+  # attribution.
   catalog_domains = [for domain in var.domains : domain if domain != "platform"]
 
   # Keyed `{domain}_{layer}` to match the database name's own separator. The key is what every
   # resource below is addressed by, so it appears in state, in plan output and in the SSM path. Each
   # key also has a layer-scoped instance of `module.naming` in providers.tf.
-  catalog_databases = {
-    for pair in setproduct(local.catalog_domains, var.layers) :
-    "${pair[0]}_${pair[1]}" => {
-      domain = pair[0]
-      layer  = pair[1]
-    }
-  }
+  #
+  # `platform_gold` holds the conformed dimensions and vocabularies that the platform owns and
+  # every domain joins to. They are gold tables only, so platform gets that one database.
+  catalog_databases = merge(
+    {
+      for pair in setproduct(local.catalog_domains, var.layers) :
+      "${pair[0]}_${pair[1]}" => {
+        domain = pair[0]
+        layer  = pair[1]
+      }
+    },
+    { platform_gold = { domain = "platform", layer = "gold" } },
+  )
 }
 
 resource "aws_glue_catalog_database" "this" {
@@ -37,4 +43,10 @@ resource "aws_glue_catalog_database" "this" {
   # to `platform` with no layer. These resources belong to a domain and a layer, and the cost and
   # ownership model reads those two tags. Resource tags win over default_tags on a shared key.
   tags = module.naming[each.key].tags
+
+  # Pipeline jobs create the tables inside, and deleting a database deletes its tables with it. A
+  # plan shows only the database, so the guard sits here.
+  lifecycle {
+    prevent_destroy = true
+  }
 }

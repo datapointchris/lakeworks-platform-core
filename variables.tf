@@ -42,7 +42,7 @@ variable "assume_role_name" {
 }
 
 variable "domains" {
-  description = "Tenant domains onboarded to the platform. Domain teams get a Glue database per layer; `platform` is infrastructure and gets none."
+  description = "Tenant domains onboarded to the platform. Domain teams get a Glue database per layer. `platform` gets one gold database, for the conformed dimensions every domain joins to."
   type        = list(string)
   default     = ["animal", "sensor", "clinical", "platform"]
 }

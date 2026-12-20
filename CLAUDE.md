@@ -40,9 +40,10 @@ write does. If a task seems to need one, the task is wrong rather than the rule.
 
 ## Adding a domain or a layer
 
-`catalog.tf` iterates domains against layers. `raw` is deliberately absent from the layer list and
-`platform` is deliberately absent from the domains that get databases. The README's "The catalog"
-section gives the reason for each. Adding either back is a decision, not a fill-in-the-gap.
+`catalog.tf` iterates domains against layers. `raw` is deliberately absent from the layer list.
+`platform` is deliberately left out of that product and gets only its gold database, for the
+conformed dimensions. The README's "The catalog" section gives the reason for each. Adding `raw` or
+another `platform` layer is a decision, not a fill-in-the-gap.
 
 Every catalog change should be checked against `catalog.tftest.hcl`, which runs in CI and under
 `terraform test`.

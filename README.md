@@ -117,9 +117,13 @@ terraform output glue_databases   # every lakeworks_<env>_<domain>_<layer>, keye
 A schema over it would be a claim nothing enforces, so the catalog starts at `bronze`.
 When the layer list holds `raw`, the validation in `variables.tf` fails before anything is planned.
 
-**`platform` has no catalog databases either.** It is infrastructure rather than a domain team, and
-a medallion stack describes a domain team's pipeline. It stays a valid `lakeworks:domain` tag value,
-because platform resources still need cost attribution.
+**`platform` gets one database, `lakeworks_<env>_platform_gold`.** It holds the conformed
+dimensions and vocabularies that the platform owns and every domain joins to. Those are gold tables
+only, and `platform` has no medallion stack of its own, so it gets no other layer. It stays a valid
+`lakeworks:domain` tag value, because platform resources still need cost attribution.
+
+**Every catalog database carries `prevent_destroy`.** Pipeline jobs create the tables inside, and
+deleting a database deletes its tables with it. A plan shows only the database.
 
 **Each database is located at its layer's warehouse prefix.** A `CREATE TABLE` that names no
 location lands where Iceberg owns the paths, not at the bucket root.

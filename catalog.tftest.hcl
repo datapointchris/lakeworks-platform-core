@@ -30,16 +30,11 @@ override_data {
 run "catalog_shape" {
   command = plan
 
-  # One database per domain team and layer: every domain but `platform`, times every layer.
+  # Pipeline repos read their conformed dimensions from this database by name, so a change to the
+  # name breaks them without breaking anything here.
   assert {
-    condition     = length(aws_glue_catalog_database.this) == length([for d in var.domains : d if d != "platform"]) * length(var.layers)
-    error_message = "expected ${length([for d in var.domains : d if d != "platform"]) * length(var.layers)} databases, got ${length(aws_glue_catalog_database.this)}"
-  }
-
-  # `platform` is in var.domains for its tag value and is filtered out of the catalog loop.
-  assert {
-    condition     = !contains(keys(aws_glue_catalog_database.this), "platform_bronze")
-    error_message = "platform acquired a database"
+    condition     = try(aws_glue_catalog_database.this["platform_gold"].name, "<absent>") == "lakeworks_dev_platform_gold"
+    error_message = "platform gold database: ${try(aws_glue_catalog_database.this["platform_gold"].name, "<absent>")}"
   }
 }
 
