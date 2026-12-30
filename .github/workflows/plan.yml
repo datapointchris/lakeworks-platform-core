@@ -87,6 +87,11 @@ jobs:
               body,
             });
 
+      # The plan step runs under continue-on-error so the comment above still posts, which leaves
+      # its conclusion as success. `gh run view --log-failed` would skip it, so the message names
+      # the whole log instead.
       - name: fail if the plan failed
         if: steps.plan.outcome == 'failure'
-        run: exit 1
+        run: |
+          echo "::error title=terraform plan failed::Read the error at the end of the Terraform plan comment on this pull request, or in the plan step of the full log: gh run view $GITHUB_RUN_ID --log. An AssumeRole denial on the dev read-only role means that role does not exist yet; the ORDERING note at the top of .github/workflows/plan.yml says what creates it."
+          exit 1
